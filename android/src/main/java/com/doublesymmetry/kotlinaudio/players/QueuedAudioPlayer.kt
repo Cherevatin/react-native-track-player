@@ -18,25 +18,23 @@ class QueuedAudioPlayer(
     private val queue = LinkedList<MediaItem>()
 
     var repeatMode: RepeatMode
-        get() {
-            return when (exoPlayer.repeatMode) {
-                Player.REPEAT_MODE_ALL -> RepeatMode.ALL
-                Player.REPEAT_MODE_ONE -> RepeatMode.ONE
-                else -> RepeatMode.OFF
-            }
+        get() = when (exoPlayer.repeatMode) {
+            Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+            Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+            else -> RepeatMode.OFF
         }
         set(value) {
-            when (value) {
-                RepeatMode.ALL -> exoPlayer.repeatMode = Player.REPEAT_MODE_ALL
-                RepeatMode.ONE -> exoPlayer.repeatMode = Player.REPEAT_MODE_ONE
-                RepeatMode.OFF -> exoPlayer.repeatMode = Player.REPEAT_MODE_OFF
+            exoPlayer.repeatMode = when (value) {
+                RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+                RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+                RepeatMode.OFF -> Player.REPEAT_MODE_OFF
             }
         }
 
-    val currentIndex
+    val currentIndex: Int
         get() = exoPlayer.currentMediaItemIndex
 
-    var shuffleMode
+    var shuffleMode: Boolean
         get() = exoPlayer.shuffleModeEnabled
         set(v) {
             exoPlayer.shuffleModeEnabled = v
@@ -45,42 +43,28 @@ class QueuedAudioPlayer(
     override val currentItem: AudioItem?
         get() = queue.getOrNull(currentIndex)?.let { AudioItem.fromMediaItem(it) }
 
-    val nextIndex: Int?
-        get() {
-            return if (exoPlayer.nextMediaItemIndex == C.INDEX_UNSET) null
-            else exoPlayer.nextMediaItemIndex
-        }
-
     val previousIndex: Int?
-        get() {
-            return if (exoPlayer.previousMediaItemIndex == C.INDEX_UNSET) null
-            else exoPlayer.previousMediaItemIndex
-        }
+        get() = (currentIndex - 1).takeIf { it >= 0 }
+
+    val nextIndex: Int?
+        get() = (currentIndex + 1).takeIf { it < queue.size }
+
+    val previousItem: AudioItem?
+        get() = previousIndex?.let { queue[it].let { AudioItem.fromMediaItem(it) } }
+
+    val nextItem: AudioItem?
+        get() = nextIndex?.let { queue[it].let { AudioItem.fromMediaItem(it) } }
+
+    val previousItems: List<AudioItem>
+        get() = if (currentIndex <= 0) emptyList()
+                else queue.subList(0, currentIndex).map { AudioItem.fromMediaItem(it) }
+
+    val nextItems: List<AudioItem>
+        get() = if (currentIndex < 0 || currentIndex >= queue.size - 1) emptyList()
+                else queue.subList(currentIndex + 1, queue.size).map { AudioItem.fromMediaItem(it) }
 
     val items: List<AudioItem>
         get() = queue.map { AudioItem.fromMediaItem(it) }
-
-    val previousItems: List<AudioItem>
-        get() {
-            return if (queue.isEmpty()) emptyList()
-            else queue
-                .subList(0, exoPlayer.currentMediaItemIndex)
-                .map { AudioItem.fromMediaItem(it) }
-        }
-
-    val nextItems: List<AudioItem>
-        get() {
-            return if (queue.isEmpty()) emptyList()
-            else queue
-                .subList(exoPlayer.currentMediaItemIndex, queue.lastIndex)
-                .map { AudioItem.fromMediaItem(it) }
-        }
-
-    val nextItem: AudioItem?
-        get() = items.getOrNull(currentIndex + 1)
-
-    val previousItem: AudioItem?
-        get() = items.getOrNull(currentIndex - 1)
 
     override fun load(item: AudioItem, playWhenReady: Boolean) {
         load(item)
